@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyBall, bucketFor, newGame, pointsFor, replay, scoreDelivery } from '../shared/engine.ts';
+import { applyBall, bucketFor, newGame, pointsFor, predictableOver, replay, scoreDelivery } from '../shared/engine.ts';
 import type { Ball } from '../shared/types.ts';
 import { bowl, chooseBowler } from '../server/simulator/deliveries.ts';
 import { config, extra, play, run, wicket } from './helpers.ts';
@@ -82,6 +82,20 @@ describe('predictions', () => {
     expect(pointsFor('11+', 7)).toBe(3);
     expect(pointsFor('0-5', 12)).toBe(0);
   });
+});
+
+describe('predictableOver', () => {
+  const dots = (n: number) => Array.from({ length: n }, () => run(0));
+  it.each([
+    [0, { game: 1, innings: 1, over: 1 }],
+    [1, { game: 1, innings: 1, over: 2 }],
+    [6, { game: 1, innings: 1, over: 2 }],
+    [7, { game: 1, innings: 2, over: 1 }],
+    [12, { game: 1, innings: 2, over: 1 }],
+    [19, { game: 2, innings: 1, over: 1 }],
+  ])('after %i balls', (n, expected) => expect(predictableOver(config(2), play(config(2), dots(n)).state, true)).toEqual(expected));
+  it('is null at the end of a match that does not loop', () =>
+    expect(predictableOver(config(1), play(config(1), dots(12)).state, false)).toBeNull());
 });
 
 describe('simulator invariants', () => {

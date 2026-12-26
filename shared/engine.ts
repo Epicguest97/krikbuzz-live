@@ -279,3 +279,15 @@ export function replay(config: MatchConfig, balls: Ball[]): GameState | null {
   if (!first) return null;
   return balls.reduce((s, b) => applyBall(config, s, b), newGame(first.game, first.seq - 1));
 }
+
+/** The next over fans can predict, or null when nothing is left to bowl. */
+export function predictableOver(config: MatchConfig, state: GameState, loop: boolean): { game: number; innings: number; over: number } | null {
+  const inn = state.innings.at(-1);
+  const nextGame = loop ? { game: state.game + 1, innings: 1, over: 1 } : null;
+  if (!inn) return { game: state.game, innings: 1, over: 1 };
+  if (state.complete) return nextGame;
+  if (inn.complete) return { game: state.game, innings: 2, over: 1 };
+  const over = inn.overs.length + 1;
+  if (over <= config.oversPerInnings) return { game: state.game, innings: inn.no, over };
+  return inn.no === 1 ? { game: state.game, innings: 2, over: 1 } : nextGame;
+}

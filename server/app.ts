@@ -27,6 +27,7 @@ import { BUCKETS } from '../shared/engine.ts';
 export interface App {
   server: Server;
   simulator: Simulator;
+  instanceId: string;
   close(): Promise<void>;
 }
 
@@ -239,6 +240,7 @@ export async function createApp(config: Config, overrides: { llm?: Llm } = {}): 
   return {
     server,
     simulator,
+    instanceId: bus.instanceId,
     async close() {
       commentator.stop();
       await simulator.stop().catch(logged('simulator stop'));
