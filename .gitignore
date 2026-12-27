@@ -7,3 +7,4 @@ dist/
 coverage/
 cdk.out/
 infra/cdk.context.json
+.vercel

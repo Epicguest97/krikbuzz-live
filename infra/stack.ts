@@ -166,7 +166,8 @@ export class KrikbuzzStack extends Stack {
     );
     const server = new ec2.Instance(this, 'Edge', {
       vpc,
-      vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
+      // The second zone: ap-south-1a has run out of t4g.micro before.
+      vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC, availabilityZones: [vpc.availabilityZones[1]!] },
       associatePublicIpAddress: true, // needed to boot before the fixed address is attached
       securityGroup,
       instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.MICRO),
