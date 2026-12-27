@@ -4,7 +4,7 @@ import { api, sessionStore } from './api.ts';
 import { MatchStore } from './matchStore.ts';
 import { Board } from './Board.tsx';
 import { Feed } from './Feed.tsx';
-import { Scorecard } from './Scorecard.tsx';
+import { Lineup, Scorecard } from './Scorecard.tsx';
 import { Predict } from './Predict.tsx';
 import { Chat } from './Chat.tsx';
 import { Ask } from './Ask.tsx';
@@ -23,6 +23,11 @@ type Tab = (typeof TABS)[number][0];
 
 /** `/login` and `/signup` are links people can share; both open over the live match. */
 const linkedMode = (): AuthMode | null => (location.pathname === '/login' ? 'login' : location.pathname === '/signup' ? 'signup' : null);
+
+/** Room for the whole match at once. Keep in step with the same query in styles.css. */
+const wideScreen = matchMedia('(min-width: 1200px) and (min-height: 620px)');
+const onWideChange = (f: () => void) => (wideScreen.addEventListener('change', f), () => wideScreen.removeEventListener('change', f));
+const useWide = () => useSyncExternalStore(onWideChange, () => wideScreen.matches);
 
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
@@ -58,32 +63,34 @@ export function App() {
     <>
       <a className="skip" href="#panel">Skip to match updates</a>
       <div className="ground" aria-hidden="true" />
-      <header className="top">
-        <h1 className="brand">Krikbuzz Live</h1>
-        <div className="top-actions">
-          {session ? (
-            <>
-              <span className="who">{session.user.name}</span>
-              <button className="quiet" onClick={() => sessionStore.set(null)}>Log out</button>
-            </>
-          ) : (
-            <>
-              <button className="quiet" onClick={() => setAuth('login')}>Log in</button>
-              <button className="join" onClick={needLogin}>Sign up</button>
-            </>
-          )}
-        </div>
-      </header>
-      {matches.length > 1 && (
-        <nav className="matches" aria-label="Matches">
-          {matches.map((m) => (
-            <button key={m.id} aria-current={m.id === matchId ? 'page' : undefined} onClick={() => open(m.id)}>
-              {m.teams.map((t) => t.short).join(' v ')}
-              <small>{m.status === 'live' ? 'Live' : m.status === 'completed' ? 'Finished' : 'Not started'}</small>
-            </button>
-          ))}
-        </nav>
-      )}
+      <div className="bar">
+        <header className="top">
+          <h1 className="brand">Krikbuzz Live</h1>
+          <div className="top-actions">
+            {session ? (
+              <>
+                <span className="who">{session.user.name}</span>
+                <button className="quiet" onClick={() => sessionStore.set(null)}>Log out</button>
+              </>
+            ) : (
+              <>
+                <button className="quiet" onClick={() => setAuth('login')}>Log in</button>
+                <button className="join" onClick={needLogin}>Sign up</button>
+              </>
+            )}
+          </div>
+        </header>
+        {matches.length > 1 && (
+          <nav className="matches" aria-label="Matches">
+            {matches.map((m) => (
+              <button key={m.id} aria-current={m.id === matchId ? 'page' : undefined} onClick={() => open(m.id)}>
+                {m.teams.map((t) => t.short).join(' v ')}
+                <small>{m.status === 'live' ? 'Live' : m.status === 'completed' ? 'Finished' : 'Not started'}</small>
+              </button>
+            ))}
+          </nav>
+        )}
+      </div>
       <MatchPage key={matchId} id={matchId} needLogin={needLogin} />
       <AuthDialog mode={auth} onClose={closeAuth} />
     </>
@@ -94,7 +101,11 @@ function MatchPage({ id, needLogin }: { id: string; needLogin: () => void }) {
   const store = useMemo(() => new MatchStore(id), [id]);
   const view = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const session = useSyncExternalStore(sessionStore.subscribe, sessionStore.get);
-  const [tab, setTab] = useState<Tab>('feed');
+  const wide = useWide();
+  const [picked, setTab] = useState<Tab>('feed');
+  // On a wide screen the feed and scorecard have columns of their own, so only the rest are tabs.
+  const tabs = wide ? TABS.slice(2) : TABS;
+  const tab = tabs.some(([t]) => t === picked) ? picked : tabs[0]![0];
   const [adminError, setAdminError] = useState('');
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
@@ -114,11 +125,11 @@ function MatchPage({ id, needLogin }: { id: string; needLogin: () => void }) {
   if (!view.match || !view.game) return <Skeleton />;
 
   const onKey = (e: KeyboardEvent) => {
-    const i = TABS.findIndex(([t]) => t === tab);
-    const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : null;
+    const i = tabs.findIndex(([t]) => t === tab);
+    const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
     if (to === null) return;
     e.preventDefault();
-    const next = TABS[(to + TABS.length) % TABS.length]![0];
+    const next = tabs[(to + tabs.length) % tabs.length]![0];
     setTab(next);
     tabRefs.current[next]?.focus();
   };
@@ -144,9 +155,27 @@ function MatchPage({ id, needLogin }: { id: string; needLogin: () => void }) {
         )}
         {adminError && <p className="error" role="alert">{adminError}</p>}
       </section>
+      {wide && !view.game.innings.length && view.match.teams.map((t) => (
+        <section key={t.name} className="column" aria-label={`${t.name} line-up`}>
+          <h2>{t.name}</h2>
+          <div className="scroll" tabIndex={0} role="group" aria-label={`${t.name} playing eleven`}><Lineup team={t} /></div>
+        </section>
+      ))}
+      {wide && view.game.innings.length > 0 && (
+        <>
+          <section className="column" aria-labelledby="feed-title">
+            <h2 id="feed-title">Ball by ball</h2>
+            <div className="scroll" tabIndex={0} role="group" aria-labelledby="feed-title"><Feed view={view} /></div>
+          </section>
+          <section className="column" aria-labelledby="card-title">
+            <h2 id="card-title">Scorecard</h2>
+            <div className="scroll" tabIndex={0} role="group" aria-labelledby="card-title"><Scorecard view={view} /></div>
+          </section>
+        </>
+      )}
       <section className="panel-col">
         <div className="tabs" role="tablist" aria-label="Match sections" onKeyDown={onKey}>
-          {TABS.map(([t, label]) => (
+          {tabs.map(([t, label]) => (
             <button
               key={t}
               ref={(el) => void (tabRefs.current[t] = el)}

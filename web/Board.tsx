@@ -66,51 +66,55 @@ export function Board({ view }: { view: MatchView }) {
 
   return (
     <div className={`board ${last?.wicket ? 'board-wicket' : last && (last.batRuns === 4 || last.batRuns === 6) ? 'board-boundary' : ''}`}>
-      <h2 className="board-title">{inn.battingTeam}</h2>
-      <p className="sr">{inn.runs} for {inn.wickets} after {oversText(inn.legalBalls)} overs</p>
-      <div className="board-score">
-        <Plates value={inn.runs} size="lg" pad={3} />
-        <div className="board-side">
-          <span className="board-label" aria-hidden="true">Wickets</span>
-          <Plates value={inn.wickets} />
+      <div className="board-main">
+        <h2 className="board-title">{inn.battingTeam}</h2>
+        <p className="sr">{inn.runs} for {inn.wickets} after {oversText(inn.legalBalls)} overs</p>
+        <div className="board-score">
+          <Plates value={inn.runs} size="lg" pad={3} />
+          <div className="board-side">
+            <span className="board-label" aria-hidden="true">Wickets</span>
+            <Plates value={inn.wickets} />
+          </div>
+          <div className="board-side">
+            <span className="board-label" aria-hidden="true">Overs</span>
+            <Plates value={oversText(inn.legalBalls)} />
+          </div>
         </div>
-        <div className="board-side">
-          <span className="board-label" aria-hidden="true">Overs</span>
-          <Plates value={oversText(inn.legalBalls)} />
-        </div>
-      </div>
-      <p className="board-status">
-        {status}
-        <span>Run rate {runRate(inn.runs, inn.legalBalls).toFixed(2)}</span>
-      </p>
-      {inn.no === 2 && <p className="board-first">{first.battingTeam} made {first.runs}/{first.wickets} ({oversText(first.legalBalls)})</p>}
-
-      <div className="board-over" role="img" aria-label={`Over ${over.over}: ${over.balls.join(', ')}`}>
-        <span className="board-label">Over {over.over}</span>
-        <span className="pegs">
-          {over.balls.map((l, i) => <BallChip key={i} label={l} />)}
-          {Array.from({ length: pegs }, (_, i) => <span key={`peg-${i}`} className="peg" />)}
-        </span>
+        <p className="board-status">
+          {status}
+          <span>Run rate {runRate(inn.runs, inn.legalBalls).toFixed(2)}</span>
+        </p>
+        {inn.no === 2 && <p className="board-first">{first.battingTeam} made {first.runs}/{first.wickets} ({oversText(first.legalBalls)})</p>}
       </div>
 
-      <table className="board-players">
-        <caption className="sr">At the crease</caption>
-        <tbody>
-          {crease.map((b) => (
-            <tr key={b.name}>
-              <th scope="row">
-                {b.name}
-                {b.name === inn.striker && <span className="on-strike"><span className="sr"> on strike</span></span>}
-              </th>
-              <td><b>{b.runs}</b> off {b.balls}</td>
+      <div className="board-now">
+        <div className="board-over" role="img" aria-label={`Over ${over.over}: ${over.balls.join(', ')}`}>
+          <span className="board-label">Over {over.over}</span>
+          <span className="pegs">
+            {over.balls.map((l, i) => <BallChip key={i} label={l} />)}
+            {Array.from({ length: pegs }, (_, i) => <span key={`peg-${i}`} className="peg" />)}
+          </span>
+        </div>
+
+        <table className="board-players">
+          <caption className="sr">At the crease</caption>
+          <tbody>
+            {crease.map((b) => (
+              <tr key={b.name}>
+                <th scope="row">
+                  {b.name}
+                  {b.name === inn.striker && <span className="on-strike"><span className="sr"> on strike</span></span>}
+                </th>
+                <td><b>{b.runs}</b> off {b.balls}</td>
+              </tr>
+            ))}
+            <tr className="board-bowler">
+              <th scope="row">{bowler.name}<span className="sr"> bowling</span></th>
+              <td><b>{bowler.wickets}/{bowler.runs}</b> in {oversText(bowler.legalBalls)}</td>
             </tr>
-          ))}
-          <tr className="board-bowler">
-            <th scope="row">{bowler.name}<span className="sr"> bowling</span></th>
-            <td><b>{bowler.wickets}/{bowler.runs}</b> in {oversText(bowler.legalBalls)}</td>
-          </tr>
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
       <div className="sr" aria-live="polite">{announcement}</div>
     </div>
   );

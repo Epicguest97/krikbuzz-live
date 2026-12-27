@@ -1,15 +1,19 @@
-import type { Innings } from '../shared/types.ts';
+import type { Innings, Team } from '../shared/types.ts';
 import { oversText, runRate } from '../shared/engine.ts';
 import type { MatchView } from './matchStore.ts';
+
+export function Lineup({ team }: { team: Team }) {
+  return <ul className="lineup" aria-label={`${team.name} playing eleven`}>{team.players.map((p) => <li key={p}>{p}</li>)}</ul>;
+}
 
 export function Scorecard({ view }: { view: MatchView }) {
   const { innings } = view.game!;
   if (!innings.length)
     return (
-      <div className="empty">
-        <h3>The scorecard is empty</h3>
+      <>
         <p>Batting and bowling figures will fill in once play starts.</p>
-      </div>
+        {view.match!.teams.map((t) => <section key={t.name}><h3>{t.name}</h3><Lineup team={t} /></section>)}
+      </>
     );
   return <>{[...innings].reverse().map((inn) => <InningsCard key={inn.no} inn={inn} />)}</>;
 }
