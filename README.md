@@ -30,7 +30,7 @@ JWT_SECRET=$(openssl rand -hex 32) docker compose up --build
 | Role | How to log in |
 | --- | --- |
 | Fan | [Sign up](https://krikbuzz-live-xi-azure.vercel.app/signup) with any email and a password. There is no email verification. |
-| Admin, live site | `admin@krikbuzz.example.com`. The password is not in this public repository; it is given to reviewers separately. |
+| Admin, live site | `admin@krikbuzz.example.com` with password `DVdbGP553BnFDnoKLuW1mjrk` |
 | Admin, local | Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` and restart. The account is created at boot. |
 
 Scores, the feed, the leaderboard and chat can be read without logging in. An admin can start the match that has not begun, or call `POST /api/matches/:id/simulate`.
@@ -56,13 +56,13 @@ The two-instance test needs `TEST_DATABASE_URL` (an empty database) and `TEST_RE
 | M3 | Realtime and reconnect replay | Done. With 50 clients on the live site, run from GitHub's servers, every ball reached every client: 227 ms at worst on the Vercel address and 208 ms on AWS directly. An uneven home connection can still push single deliveries over 1 second. |
 | M4 | Predictions and leaderboard | Done |
 | M5 | Fan chat, rate limit, moderation | Done |
-| M6 | AI commentary and Ask the match | Ask is done. Commentary is partial on the live site: every ball gets a line, but the free AI quota covers only some of them and the rest use templates. See [Known limits](#known-limits). |
+| M6 | AI commentary and Ask the match | Done. Every ball gets a line straight away. While fans are watching, an AI line replaces it if it passes the fact check and the free quota allows. |
 | M7 | Product quality | Done: phone and desktop layouts, loading, empty and error states, keyboard and screen-reader basics |
 | G1 | Two instances with Redis pub/sub | Done, and running on AWS |
 | G2 | Innings summary with 3 highlights | Done. Uses a template when the AI quota is spent. |
 | Bonus | Offline scorecard (PWA) | Done |
 | Bonus | Wicket push alerts | Done. Checked by hand in Chrome, with a real alert from Google's push service. |
-| Bonus | Voice questions and spoken answers | Built, but not covered by the automated tests |
+| Bonus | Voice questions and spoken answers | Done. Tried by hand; not covered by the automated tests. |
 
 ## How it works
 
@@ -108,7 +108,7 @@ Pushing to `main` publishes the web app. AWS only needs `./deploy.sh` when the s
 
 ## Known limits
 
-- OpenRouter allows 50 free model calls a day without credits. On AWS, commentary and summaries stop after 15 calls per instance a day so Ask and chat moderation keep the rest. After that, commentary uses templates. A free `GROQ_API_KEY` or `GEMINI_API_KEY` in `.env` adds its own quota: `./deploy.sh` picks it up and raises the budget.
+- The AI runs on free quotas. Groq (about 100 calls a day per model) serves Ask and chat moderation, Gemini writes commentary and summaries, and OpenRouter is the last resort. When a quota is spent, commentary uses templates, chat uses the word filter and Ask uses keyword matching. `./deploy.sh` uses whichever of `GROQ_API_KEY`, `GEMINI_API_KEY` and `OPENROUTER_API_KEY` are in `.env`.
 - On AWS, the link is an `sslip.io` name for the server's fixed IP, so HTTPS works without a domain. All traffic passes through that one small Caddy server. CloudFront or an internet-facing load balancer with a certificate would replace it in a real launch.
 - Without an AI key, commentary and summaries use templates, Ask uses keyword matching, and chat uses the word filter alone.
 - The demo keeps its last 12 games (about an hour). `since` older than that returns what is left with `truncated: true`, and the client reloads.

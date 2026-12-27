@@ -56,8 +56,11 @@ export class LlmClient implements Llm {
 
   async json(system: string, input: unknown, timeoutMs: number, opts: { background?: boolean } = {}) {
     if (opts.background && (!this.available || !this.spendBackground())) return null;
+    // Commentary keeps to Gemini when it is there, so it cannot use up the fast, small Groq quota fans rely on.
+    const gemini = this.providers.filter((p) => p.name === 'gemini');
+    const providers = opts.background && gemini.length ? gemini : this.providers;
     const deadline = Date.now() + timeoutMs;
-    for (const p of this.providers) {
+    for (const p of providers) {
       const left = deadline - Date.now();
       if (p.restUntil > Date.now() || left < 200) continue;
       try {

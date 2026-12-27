@@ -28,7 +28,7 @@ const schema = z.object({
   /** The demo never ends, so old games are pruned. */
   DEMO_GAMES_KEPT: z.coerce.number().int().min(1).default(12),
   GROQ_API_KEY: optional,
-  GROQ_MODEL: z.string().default('openai/gpt-oss-20b,openai/gpt-oss-120b'),
+  GROQ_MODEL: z.string().default('openai/gpt-oss-120b,openai/gpt-oss-20b'),
   GEMINI_API_KEY: optional,
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   OPENROUTER_API_KEY: optional,

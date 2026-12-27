@@ -81,8 +81,9 @@ export class KrikbuzzStack extends Stack {
       TRUST_PROXY: '2', // Caddy, then the load balancer
       ADMIN_EMAIL,
       WEB_URL,
-      // OpenRouter gives 50 free calls a day. Most are kept for Ask and chat moderation.
-      LLM_BACKGROUND_CALLS_PER_DAY: extraLlmKeys.length ? '80' : '15',
+      // OpenRouter gives 50 free calls a day, so most are kept for Ask and chat moderation.
+      // With Gemini, commentary has a quota of its own.
+      LLM_BACKGROUND_CALLS_PER_DAY: extraLlmKeys.includes('GEMINI_API_KEY') ? '1000' : extraLlmKeys.length ? '80' : '15',
       COMMENTARY_CALLS_PER_MIN: extraLlmKeys.length ? '4' : '2',
     };
     if (instances > 1) environment.REDIS_URL = this.valkey(vpc, appSg, group('CacheSg', 'Valkey: app tasks only'));
