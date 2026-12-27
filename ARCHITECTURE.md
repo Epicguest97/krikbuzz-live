@@ -24,6 +24,89 @@ flowchart LR
   AI -.->|"wicket alerts"| SW
 ```
 
+The browser part is hosted on Vercel. Everything else runs on AWS: two Node instances behind a load balancer, RDS Postgres, and Valkey as the Redis. A push to `main` publishes the web app; the backend is deployed with `infra/deploy.sh`.
+
+## Data model
+
+```mermaid
+erDiagram
+  users ||--o{ predictions : makes
+  users ||--o{ chat_messages : writes
+  users ||--o{ push_subscriptions : has
+  matches ||--o{ balls : contains
+  matches ||--o{ predictions : receives
+  matches ||--o{ chat_messages : has
+  matches ||--o{ innings_summaries : has
+  matches ||--o{ push_subscriptions : alerts
+  users {
+    uuid id PK
+    text email UK
+    text password_hash
+    text role "fan or admin"
+  }
+  matches {
+    text id PK
+    jsonb config "teams and overs"
+    int latest_seq
+    int game "position: game, innings, over"
+    int innings
+    int over_no
+    text lease_holder "who is bowling"
+    timestamptz lease_expires
+  }
+  balls {
+    text match_id PK, FK
+    int seq PK "no gaps"
+    int game
+    int innings
+    int over_no
+    int bat_runs
+    int extras
+    boolean legal
+    jsonb wicket
+    jsonb score "after this ball"
+    text commentary_source "template or ai"
+  }
+  predictions {
+    uuid id PK
+    uuid user_id FK
+    text match_id FK
+    int game
+    int innings
+    int over_no
+    text bucket "0-5, 6-10 or 11+"
+    text status "open, scored or void"
+    int points
+  }
+  chat_messages {
+    int id PK
+    text match_id FK
+    uuid user_id FK
+    text body
+  }
+  innings_summaries {
+    text match_id PK, FK
+    int game PK
+    int innings PK
+    text summary
+    jsonb highlights
+  }
+  push_subscriptions {
+    text endpoint PK
+    text match_id FK
+    uuid user_id FK
+    jsonb keys
+  }
+```
+
+The diagram leaves out minor columns; `server/db.ts` has the full schema.
+
+- **`balls` is the source of truth.** Its key is `(match_id, seq)`, so the replay after `since` is one index range read and a ball can never be stored twice.
+- **`matches` holds the current position.** Predictions check it under a lock, and the lease columns decide which instance bowls.
+- **One prediction per fan per over** is a unique constraint on `(match_id, game, innings, over_no, user_id)`, not a check in code.
+- **The leaderboard is not a table.** It is summed from `predictions`.
+- **Old demo games are pruned.** Balls and summaries are kept for the last 12 games. Predictions stay, so points are not lost.
+
 ## One ball
 
 1. The simulator opens a transaction and locks the match row.
@@ -74,7 +157,20 @@ If an innings ends partway through an over, that over is scored on the runs it h
 4. **The leaderboard query.** It sums every prediction each over. A running total per fan would replace it.
 5. **AI quotas.** Commentary and summaries cost the same for one fan or a million, but moderation and Ask grow with the crowd. Ask could cache answers per ball.
 
-## Choices worth knowing
+## Trade-offs
+
+| Choice | What it gives | What it costs |
+| --- | --- | --- |
+| Commit the ball, then publish it | Fans never see a ball that is later rolled back | Every ball waits for one database write |
+| Compute the scorecard from balls | No stored totals that could drift | Rebuilding a match means reading its balls |
+| Lock predictions with a database row lock | No race between a fan and the first ball | Predictions and balls for a match briefly wait for each other |
+| The model picks a query, the server writes the answer | Ask cannot invent a number | It answers only the questions on the list |
+| Template commentary first, AI line later | A slow or failed model never delays a ball | The text can change a moment after it appears |
+| Redis pub/sub, not a durable queue | Simple and fast | Messages can be lost, so gaps are refilled from Postgres |
+| Web app on Vercel, backend on AWS | Design changes go live without touching the backend | Two hosts, and the API must allow other origins |
+| One small Caddy server for HTTPS | Works without a domain name | It is a single point of failure |
+
+Other choices:
 
 - **Embedded Postgres (PGlite)** for local work and tests runs the same SQL as production, with no setup. Production uses real Postgres.
 - **The score is folded from balls**, not stored as separate totals that could drift. Tests play 300 random games and check that batters, bowlers, extras and overs always add up.

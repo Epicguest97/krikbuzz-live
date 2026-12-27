@@ -2,7 +2,11 @@
 
 A live cricket match centre. Every ball reaches every fan in well under a second, a fan who loses network gets back exactly the balls they missed, and the AI never states a number that is not in the scorecard.
 
-The `demo` match is always live: a simulator bowls a ball every 2.5 seconds, forever.
+The `demo` match is always live: a simulator bowls a ball every 2.5 seconds, forever. It is a simulated match with invented teams and players, not real cricket data.
+
+- **App:** https://krikbuzz-live-xi-azure.vercel.app
+- **API and WebSocket, for tests:** https://13-204-226-12.sslip.io (`/api/...` and `/ws`)
+- **Docs:** [ARCHITECTURE.md](ARCHITECTURE.md) (diagram, data model, trade-offs) and [docs/API.md](docs/API.md)
 
 ## Run it
 
@@ -13,11 +17,23 @@ npm run dev        # http://localhost:3000
 
 Nothing else is needed. Without `DATABASE_URL` the app uses an embedded Postgres stored in `.data/`. To turn on the language model, copy `.env.example` to `.env` and add a Groq, Gemini or OpenRouter key.
 
+All the settings, with comments, are in [.env.example](.env.example). None of them are needed to run locally.
+
 Two instances with Postgres and Redis (ports 3001 and 3002):
 
 ```sh
 JWT_SECRET=$(openssl rand -hex 32) docker compose up --build
 ```
+
+## Test logins
+
+| Role | How to log in |
+| --- | --- |
+| Fan | [Sign up](https://krikbuzz-live-xi-azure.vercel.app/signup) with any email and a password. There is no email verification. |
+| Admin, live site | `admin@krikbuzz.example.com`. The password is not in this public repository; it is given to reviewers separately. |
+| Admin, local | Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` and restart. The account is created at boot. |
+
+Scores, the feed, the leaderboard and chat can be read without logging in. An admin can start the match that has not begun, or call `POST /api/matches/:id/simulate`.
 
 ## Test it
 
@@ -29,7 +45,23 @@ npm run load-test -- http://localhost:3000     # 50 clients, delay, gaps, reconn
 
 The two-instance test needs `TEST_DATABASE_URL` (an empty database) and `TEST_REDIS_URL`, and is skipped without them. CI runs everything, including the load test on the production build.
 
-## What is in it
+## Feature status
+
+| | Requirement | Status |
+| --- | --- | --- |
+| M1 | Auth and roles | Done |
+| M2 | Live feed and scorecard | Done |
+| M3 | Realtime and reconnect replay | Done. Every ball reached all 50 clients in every run. Slowest delivery was 23 ms from a machine inside AWS. From a home connection some runs passed and some went over 1 second. |
+| M4 | Predictions and leaderboard | Done |
+| M5 | Fan chat, rate limit, moderation | Done |
+| M6 | AI commentary and Ask the match | Ask is done. Commentary is partial on the live site: every ball gets a line, but the free AI quota covers only some of them and the rest use templates. See [Known limits](#known-limits). |
+| M7 | Product quality | Done: phone and desktop layouts, loading, empty and error states, keyboard and screen-reader basics |
+| G1 | Two instances with Redis pub/sub | Done, and running on AWS |
+| G2 | Innings summary with 3 highlights | Done. Uses a template when the AI quota is spent. |
+| Bonus | Offline scorecard (PWA) | Done |
+| Bonus | Wicket push alerts, voice questions | Built, but not covered by the automated tests |
+
+## How it works
 
 | Area | How it works |
 | --- | --- |
@@ -44,7 +76,7 @@ The two-instance test needs `TEST_DATABASE_URL` (an empty database) and `TEST_RE
 | Scale out | Redis pub/sub between instances, and a lease so only one of them bowls. |
 | Bonus | Push alerts for wickets, installable PWA with an offline scorecard, voice questions and spoken answers. |
 
-Design decisions and the walkthrough questions are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The API is in [docs/API.md](docs/API.md).
+Design decisions and the walkthrough questions are in [ARCHITECTURE.md](ARCHITECTURE.md). The API is in [docs/API.md](docs/API.md).
 
 ## Deploy
 
@@ -79,3 +111,7 @@ Pushing to `main` publishes the web app. AWS only needs `./deploy.sh` when the s
 - The demo keeps its last 12 games (about an hour). `since` older than that returns what is left with `truncated: true`, and the client reloads.
 - Each innings in the demo is 10 overs, so an innings summary comes round every few minutes. Set `DEMO_OVERS=20` for full T20s.
 - Teams and players are invented.
+
+
+
+AI inside the app : it writes commentary and innings summaries, moderates chat, and picks the query for Ask. [ARCHITECTURE.md](ARCHITECTURE.md#how-the-ai-is-stopped-from-inventing-stats) explains how it is kept from inventing stats.

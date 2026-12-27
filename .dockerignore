@@ -5,6 +5,7 @@ dist
 .env
 infra
 docs
+*.md
 .github
 .env.*
 .vercel
