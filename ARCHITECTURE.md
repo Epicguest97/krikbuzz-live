@@ -24,7 +24,7 @@ flowchart LR
   AI -.->|"wicket alerts"| SW
 ```
 
-The browser part is hosted on Vercel. Everything else runs on AWS: two Node instances behind a load balancer, RDS Postgres, and Valkey as the Redis. A push to `main` publishes the web app; the backend is deployed with `infra/deploy.sh`.
+The browser part is hosted on Vercel. Everything else runs on AWS: two Node instances behind a load balancer, RDS Postgres, and Valkey as the Redis. A push to `main` publishes the web app; the backend is deployed with `infra/deploy.sh`. The web app talks to AWS directly. The Vercel address also passes `/api` and `/ws` on to AWS, so one link works for both people and tests.
 
 ## Data model
 

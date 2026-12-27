@@ -53,7 +53,7 @@ The two-instance test needs `TEST_DATABASE_URL` (an empty database) and `TEST_RE
 | --- | --- | --- |
 | M1 | Auth and roles | Done |
 | M2 | Live feed and scorecard | Done |
-| M3 | Realtime and reconnect replay | Done. Every ball reached all 50 clients in every run. Slowest delivery was 23 ms from a machine inside AWS. From a home connection some runs passed and some went over 1 second. |
+| M3 | Realtime and reconnect replay | Done. With 50 clients on the live site, run from GitHub's servers, every ball reached every client: 227 ms at worst on the Vercel address and 208 ms on AWS directly. An uneven home connection can still push single deliveries over 1 second. |
 | M4 | Predictions and leaderboard | Done |
 | M5 | Fan chat, rate limit, moderation | Done |
 | M6 | AI commentary and Ask the match | Ask is done. Commentary is partial on the live site: every ball gets a line, but the free AI quota covers only some of them and the rest use templates. See [Known limits](#known-limits). |
