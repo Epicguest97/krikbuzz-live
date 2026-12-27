@@ -52,7 +52,7 @@ export async function summariseInnings(deps: { db: Db; bus: Bus; llm: Llm }, mat
   let text = templateSummary(inn, state.result);
   let source: InningsSummary['source'] = 'template';
 
-  const reply = await deps.llm.json(SYSTEM, facts, 10_000);
+  const reply = await deps.llm.json(SYSTEM, facts, 10_000, { background: true });
   const highlights = reply?.highlights;
   if (typeof reply?.summary === 'string' && Array.isArray(highlights) && highlights.length === 3 && highlights.every((h) => typeof h === 'string')) {
     if ([reply.summary, ...(highlights as string[])].every((t) => t.length <= 400 && isGrounded(t, facts, players))) {

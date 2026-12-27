@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-const flag = z.enum(['true', 'false', '1', '0', '']).default('').transform((v) => v === 'true' || v === '1');
+/** How many proxies sit in front. `true` means one. */
+const hops = z.string().default('').transform((v) => (v === 'true' ? 1 : v === 'false' || v === '' ? 0 : Number(v))).pipe(z.number().int().min(0).max(5));
 const optional = z.string().optional().transform((v) => v?.trim() || undefined);
 
 const schema = z.object({
@@ -8,6 +9,8 @@ const schema = z.object({
   PORT: z.coerce.number().default(3000),
   /** Postgres connection string. Without it an embedded Postgres (PGlite) is used. */
   DATABASE_URL: optional,
+  /** Alternative to DATABASE_URL: the standard PG* variables, which the driver reads itself. */
+  PGHOST: optional,
   /** Where the embedded database lives. `memory://` keeps nothing. */
   PGLITE_DIR: z.string().default('.data/pg'),
   /** Set to run more than one instance. */
@@ -15,7 +18,7 @@ const schema = z.object({
   JWT_SECRET: optional,
   ADMIN_EMAIL: optional,
   ADMIN_PASSWORD: optional,
-  TRUST_PROXY: flag,
+  TRUST_PROXY: hops,
   SIMULATOR: z.enum(['on', 'off']).default('on'),
   /** The contract is one ball every 3 seconds; the margin covers database latency. */
   BALL_INTERVAL_MS: z.coerce.number().min(20).max(3000).default(2500),
@@ -30,6 +33,8 @@ const schema = z.object({
   OPENROUTER_MODEL: z.string().default('openrouter/free'),
   /** Caps commentary calls so chat moderation and "Ask" keep their share of the quota. */
   COMMENTARY_CALLS_PER_MIN: z.coerce.number().min(1).default(8),
+  /** Commentary and summaries stop after this many calls a day, leaving the rest of a small daily quota to fans. */
+  LLM_BACKGROUND_CALLS_PER_DAY: z.coerce.number().int().min(0).default(1_000_000),
   PUSH_CONTACT: z.string().default('https://github.com'),
 });
 

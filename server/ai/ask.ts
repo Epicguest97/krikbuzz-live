@@ -239,7 +239,7 @@ function readPlan(reply: Record<string, unknown>): Query[] | null {
 }
 
 export async function askMatch(question: string, config: MatchConfig, state: GameState, llm: Llm): Promise<Answer> {
-  const reply = llm.available ? await llm.json(SYSTEM(config), { question }, 5000) : null;
+  const reply = llm.available ? await llm.json(SYSTEM(config), { question }, 8000) : null;
   let queries = reply && readPlan(reply);
   if (!queries) {
     const parsed = parseQuestion(question, config);

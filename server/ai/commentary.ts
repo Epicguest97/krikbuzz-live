@@ -82,7 +82,7 @@ export class Commentator {
     this.busy = true;
     this.lastCall = Date.now();
     try {
-      const reply = await this.llm.json(SYSTEM, { balls: batch.map(({ ball }) => ballFacts(ball)) }, 8000);
+      const reply = await this.llm.json(SYSTEM, { balls: batch.map(({ ball }) => ballFacts(ball)) }, 15_000, { background: true });
       const lines = Array.isArray(reply?.lines) ? (reply.lines as { seq?: unknown; text?: unknown }[]) : [];
       for (const { ball, players } of batch) {
         const text = lines.find((l) => l?.seq === ball.seq)?.text;

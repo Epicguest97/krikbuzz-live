@@ -44,7 +44,7 @@ Reply with JSON: {"allow": true} or {"allow": false}.`;
 
 export async function moderate(text: string, llm: Llm): Promise<{ allowed: boolean; by: 'filter' | 'ai' | 'filter-only' }> {
   if (isAbusive(text)) return { allowed: false, by: 'filter' };
-  const reply = llm.available ? await llm.json(SYSTEM, { message: text }, 2500) : null;
+  const reply = llm.available ? await llm.json(SYSTEM, { message: text }, 6000) : null;
   if (typeof reply?.allow === 'boolean') return { allowed: reply.allow, by: 'ai' };
   return { allowed: true, by: 'filter-only' };
 }

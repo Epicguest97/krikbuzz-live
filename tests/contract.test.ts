@@ -82,6 +82,16 @@ describe('matches and balls', () => {
   });
 });
 
+describe('a web app on another origin', () => {
+  it('passes the browser preflight and can read replies, errors included', async () => {
+    const pre = await fetch(`http://${s.host}/api/matches/demo/chat`, { method: 'OPTIONS' });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('access-control-allow-headers')).toMatch(/Authorization/);
+    const denied = await s.call('POST', '/matches/demo/chat', { text: 'hi' });
+    expect([denied.status, denied.headers.get('access-control-allow-origin')]).toEqual([401, '*']);
+  });
+});
+
 describe('predictions', () => {
   it('locks started overs, blocks doubles, scores and ranks', async () => {
     // Stand at the end of over 1 of an innings that is still going, so over 2 is next.
@@ -101,8 +111,9 @@ describe('predictions', () => {
     expect(race.map((r) => r.status).sort()).toEqual([201, 409]);
 
     await s.bowl(1); // over 2 starts
+    // Name the game: if that ball won the chase, over 2 would otherwise mean the next game's.
     const late = await s.fan('Late');
-    expect((await post(late, 2, '0-5')).body.code).toBe('locked');
+    expect((await post(late, 2, '0-5', { game: at.game })).body.code).toBe('locked');
 
     const row = async (name: string) => (await s.call('GET', '/matches/demo/leaderboard')).body.leaderboard.find((r: { name: string }) => r.name === name);
     let { state } = (await s.call('GET', '/matches/demo')).body;

@@ -12,8 +12,11 @@ interface Provider {
 
 export interface Llm {
   readonly available: boolean;
-  /** Returns the parsed JSON object, or null if no provider answered in time. */
-  json(system: string, input: unknown, timeoutMs: number): Promise<Record<string, unknown> | null>;
+  /**
+   * Returns the parsed JSON object, or null if no provider answered in time.
+   * `background` calls (no fan is waiting) are the first to stop when quota is short.
+   */
+  json(system: string, input: unknown, timeoutMs: number, opts?: { background?: boolean }): Promise<Record<string, unknown> | null>;
 }
 
 /**
@@ -23,14 +26,16 @@ export interface Llm {
  */
 export class LlmClient implements Llm {
   private providers: Provider[] = [];
+  private background = { day: '', used: 0, max: 0 };
 
   constructor(c: Config) {
+    this.background.max = c.LLM_BACKGROUND_CALLS_PER_DAY;
     const add = (name: string, url: string, key: string | undefined, model: string, extra: Record<string, unknown>) => {
       if (key) this.providers.push({ name, url, key, model, extra, restUntil: 0 });
     };
     add('groq', 'https://api.groq.com/openai/v1', c.GROQ_API_KEY, c.GROQ_MODEL, c.GROQ_MODEL.includes('gpt-oss') ? { reasoning_effort: 'low' } : {});
     add('gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', c.GEMINI_API_KEY, c.GEMINI_MODEL, {});
-    add('openrouter', 'https://openrouter.ai/api/v1', c.OPENROUTER_API_KEY, c.OPENROUTER_MODEL, {});
+    add('openrouter', 'https://openrouter.ai/api/v1', c.OPENROUTER_API_KEY, c.OPENROUTER_MODEL, { reasoning: { enabled: false } }); // thinking doubles the wait
   }
 
   get available() {
@@ -41,7 +46,15 @@ export class LlmClient implements Llm {
     return this.providers.map((p) => p.name);
   }
 
-  async json(system: string, input: unknown, timeoutMs: number) {
+  /** Free quotas reset at midnight UTC, so the day is counted in UTC. */
+  private spendBackground() {
+    const day = new Date().toISOString().slice(0, 10);
+    if (this.background.day !== day) this.background = { ...this.background, day, used: 0 };
+    return this.background.used++ < this.background.max;
+  }
+
+  async json(system: string, input: unknown, timeoutMs: number, opts: { background?: boolean } = {}) {
+    if (opts.background && (!this.available || !this.spendBackground())) return null;
     const deadline = Date.now() + timeoutMs;
     for (const p of this.providers) {
       const left = deadline - Date.now();
