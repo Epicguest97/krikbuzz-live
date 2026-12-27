@@ -112,6 +112,7 @@ Pushing to `main` publishes the web app. AWS only needs `./deploy.sh` when the s
 - Each innings in the demo is 10 overs, so an innings summary comes round every few minutes. Set `DEMO_OVERS=20` for full T20s.
 - Teams and players are invented.
 
+## AI usage log
 
-
-AI inside the app : it writes commentary and innings summaries, moderates chat, and picks the query for Ask. [ARCHITECTURE.md](ARCHITECTURE.md#how-the-ai-is-stopped-from-inventing-stats) explains how it is kept from inventing stats.
+- **Development:** built with Claude Code (Claude Opus 5.6), which wrote the code, tests and docs from my instructions. I set the requirements, chose the hosting and gave feedback on the design.
+- **In the app:** a language model writes commentary and innings summaries, moderates chat, and picks the query for Ask. [ARCHITECTURE.md](ARCHITECTURE.md#how-the-ai-is-stopped-from-inventing-stats) explains how it is kept from inventing stats.
