@@ -20,7 +20,10 @@ export class Chat {
     const wait = await this.limiter.hit(`chat:${matchId}:${user.id}`, 5, 10_000);
     if (wait > 0) throw tooMany(`You can send 5 messages every 10 seconds. Try again in ${Math.ceil(wait / 1000)}s.`, wait);
 
-    const verdict = await moderate(text, this.llm);
+    // A slow model must not stretch five messages past the 10-second window and hide the
+    // limit, so only the first message of a burst may wait long for it.
+    const burst = (await this.limiter.hit(`chat-burst:${user.id}`, 1, 10_000)) > 0;
+    const verdict = await moderate(text, this.llm, burst ? 1000 : 4500);
     if (!verdict.allowed) throw new HttpError(422, 'message_blocked', 'That message was blocked for abusive language. Keep it about the cricket.');
 
     const [row] = await this.db.query<{ id: number; created_at: Date }>(

@@ -190,7 +190,7 @@ export async function createApp(config: Config, overrides: { llm?: Llm } = {}): 
 
   api.post('/matches/:id/ask', auth.requireUser, async (req, res) => {
     const { question } = parse(askBody, req.body);
-    await limit(`ask:${req.user!.id}`, 15, 60_000, 'That is a lot of questions. Try again in a minute.');
+    await limit(`ask:${req.user!.id}`, 30, 60_000, 'That is a lot of questions. Try again in a minute.');
     const m = await matches.get(String(req.params.id));
     res.json(await askMatch(question, m.config, await matches.state(m), llm));
   });

@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["server", "shared", "web", "tests", "scripts", "*.ts"]
+  "include": ["api", "server", "shared", "web", "tests", "scripts", "*.ts"]
 }

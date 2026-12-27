@@ -31,9 +31,10 @@ export class LlmClient implements Llm {
   constructor(c: Config) {
     this.background.max = c.LLM_BACKGROUND_CALLS_PER_DAY;
     const add = (name: string, url: string, key: string | undefined, model: string, extra: Record<string, unknown>) => {
-      if (key) this.providers.push({ name, url, key, model, extra, restUntil: 0 });
+      // Free quotas are counted per model, so a comma-separated list adds them up.
+      if (key) for (const m of model.split(',')) this.providers.push({ name, url, key, model: m.trim(), extra: m.includes('gpt-oss') && name === 'groq' ? { reasoning_effort: 'low' } : extra, restUntil: 0 });
     };
-    add('groq', 'https://api.groq.com/openai/v1', c.GROQ_API_KEY, c.GROQ_MODEL, c.GROQ_MODEL.includes('gpt-oss') ? { reasoning_effort: 'low' } : {});
+    add('groq', 'https://api.groq.com/openai/v1', c.GROQ_API_KEY, c.GROQ_MODEL, {});
     add('gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', c.GEMINI_API_KEY, c.GEMINI_MODEL, {});
     add('openrouter', 'https://openrouter.ai/api/v1', c.OPENROUTER_API_KEY, c.OPENROUTER_MODEL, { reasoning: { enabled: false } }); // thinking doubles the wait
   }

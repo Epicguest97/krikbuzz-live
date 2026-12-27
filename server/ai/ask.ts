@@ -27,6 +27,8 @@ export const INTENTS = {
   last_wicket: 'the most recent wicket',
   extras: 'extras, wides and no-balls',
   this_over: 'the current or latest over',
+  last_ball: 'what happened on the most recent ball',
+  dot_balls: 'how many dot balls have been bowled',
   over: 'one specific over (set "over")',
   best_over: 'the over with most runs',
   overs_left: 'balls or overs remaining',
@@ -50,6 +52,8 @@ export interface Answer {
 export const REFUSAL =
   "I can't answer that from this match's data. Try the score, top scorer, best bowler, a player's figures, the last wicket or what's needed to win.";
 
+const ballText = (label: string) =>
+  ({ '0': 'a dot ball', '1': '1 run', '4': 'a four', '6': 'a six', W: 'a wicket', wd: 'a wide', nb: 'a no-ball' })[label] ?? (/^\d+$/.test(label) ? `${label} runs` : label);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const batLine = (b: Batter) => `${b.name} ${b.runs}${b.out ? '' : '*'} off ${plural(b.balls, 'ball')} (${plural(b.fours, 'four')}, ${b.sixes} ${b.sixes === 1 ? 'six' : 'sixes'})`;
 const bowlLine = (b: Bowler) => `${b.name} ${b.wickets}/${b.runs} in ${oversText(b.legalBalls)} overs`;
@@ -115,7 +119,7 @@ export function runQuery(q: Query, config: MatchConfig, state: GameState): strin
       const bat = batters.find((b) => b.name === name);
       const bowl = bowlers.find((b) => b.name === name);
       const parts = [
-        bat && `${bat.name} ${bat.out ? `made ${bat.runs} off ${plural(bat.balls, 'ball')} (${bat.out})` : `has ${bat.runs}* off ${plural(bat.balls, 'ball')}`}, with ${plural(bat.fours, 'four')} and ${bat.sixes} ${bat.sixes === 1 ? 'six' : 'sixes'}.`,
+        bat && `${bat.name} ${bat.out ? `made ${bat.runs} off ${plural(bat.balls, 'ball')} (${bat.out})` : `has ${bat.runs}* off ${plural(bat.balls, 'ball')}`}, with ${plural(bat.fours, 'four')} and ${bat.sixes} ${bat.sixes === 1 ? 'six' : 'sixes'}.${bat.balls ? ` Strike rate ${Math.round((bat.runs / bat.balls) * 100)}.` : ''}`,
         bowl && `${bowl.name} has bowled ${oversText(bowl.legalBalls)} overs for ${bowl.wickets}/${bowl.runs}.`,
       ].filter(Boolean);
       return parts.length ? parts.join(' ') : `${name} has not batted or bowled yet.`;
@@ -160,6 +164,12 @@ export function runQuery(q: Query, config: MatchConfig, state: GameState): strin
       if (!o) return q.over ? `Over ${q.over} of ${inn.battingTeam}'s innings has not been bowled.` : null;
       return `Over ${o.over}, bowled by ${o.bowler}: ${o.balls.join(' ')}. That is ${plural(o.runs, 'run')} and ${plural(o.wickets, 'wicket')}${o.complete ? '' : ' so far'}.`;
     }
+    case 'last_ball': {
+      const o = current.overs.at(-1)!;
+      return `The last ball, from ${o.bowler} in over ${o.over} of ${current.battingTeam}'s innings, was ${ballText(o.balls.at(-1)!)}.`;
+    }
+    case 'dot_balls':
+      return `${plural(inn.overs.flatMap((o) => o.balls).filter((b) => b === '0').length, 'dot ball')} in ${inn.battingTeam}'s innings, not counting wickets.`;
     case 'best_over': {
       const [o] = scope.flatMap((i) => i.overs.map((x) => ({ ...x, team: i.battingTeam }))).sort((a, b) => b.runs - a.runs);
       return o ? `The biggest over was over ${o.over} of ${o.team}'s innings: ${o.runs} runs off ${o.bowler}.` : null;
@@ -174,7 +184,7 @@ export function runQuery(q: Query, config: MatchConfig, state: GameState): strin
 
 /** Things people ask that no scorecard holds. Checked before the keyword matcher. */
 const OUT_OF_SCOPE =
-  /\b(weather|rain|temperature|pitch report|toss|career|average|history|record|records|ipl|world cup|t20i|odi|test match|last (year|season|match|game|week)|yesterday|tomorrow|next (match|game)|age|old|born|married|wife|salary|price|ticket|stadium|capacity|umpire|captain|coach|predict|prediction|will|would|should|odds|bet|chances?|favou?rite|speed|fastest|kmph|km\/h|why|president|prime minister|capital)\b|\b(19|20)\d\d\b/i;
+  /\b(weather|rain|temperature|pitch report|toss|career|average|history|record|records|ipl|world cup|t20i|odi|test match|last (year|season|match|game|week)|yesterday|tomorrow|next (match|game)|age|old|born|married|wife|salary|price|ticket|stadium|capacity|umpire|captain|coach|predict|prediction|will|would|should|odds|bet|chances?|favou?rite|speed|how fast|longest|fastest|kmph|km\/h|why|president|prime minister|capital)\b|\b(19|20)\d\d\b/i;
 
 const PATTERNS: [RegExp, Intent][] = [
   [/\b(most|highest|max\w*).*\bsix(es)?\b/i, 'most_sixes'],
@@ -182,7 +192,7 @@ const PATTERNS: [RegExp, Intent][] = [
   [/\b(last|latest|recent|previous) (wicket|dismissal|batter out)|who (just )?got out\b/i, 'last_wicket'],
   [/\b(econom\w*|cheapest)\b/i, 'economy'],
   [/\b(best|top|leading|most) (bowler|bowling|wicket)|\bmost wickets\b|wicket.?taker/i, 'top_bowler'],
-  [/\b(top|highest|leading|best|most) (run )?(scorer|run.?getter|batter|batsman|batsmen|runs|score by)\b|\bscored (the )?most\b/i, 'top_scorer'],
+  [/\b(top|highest|leading|best|most) (individual |run )?(scorer?|run.?getter|batter|batsman|batsmen|runs|score by)\b|\bscored (the )?most\b/i, 'top_scorer'],
   [/\b(best|biggest|expensive|highest)\b.*\bover\b/i, 'best_over'],
   [/\b(need|needed|required?|to win|rrr)\b/i, 'required'],
   [/\b(target|chasing)\b/i, 'target'],
@@ -191,6 +201,8 @@ const PATTERNS: [RegExp, Intent][] = [
   [/\b(extras?|wides?|no.?balls?|byes?)\b/i, 'extras'],
   [/\bboundar(y|ies)\b|\bhow many (fours|sixes)\b/i, 'boundaries'],
   [/\b(overs?|balls?) (are )?(left|remain\w*)\b/i, 'overs_left'],
+  [/\b(last|latest|previous) (ball|delivery)\b/i, 'last_ball'],
+  [/\bdot(s| balls?)\b/i, 'dot_balls'],
   [/\b(this|last|current|latest|previous) over\b/i, 'this_over'],
   [/\bwho('s| is| are)? ?(currently |now )?(batting|on strike|at the crease)\b/i, 'at_crease'],
   [/\bwho('s| is)? ?(currently |now )?bowling\b|\bcurrent bowler\b/i, 'bowling_now'],
@@ -200,12 +212,26 @@ const PATTERNS: [RegExp, Intent][] = [
   [/\b(score|total|how many runs)\b/i, 'score'],
 ];
 
+/** Real cricketers fans may ask about. None of them play here, so the team score must not answer for them. */
+const REAL_PLAYERS =
+  /\b(kohli|virat|dhoni|msd|rohit|bumrah|jadeja|ashwin|sachin|tendulkar|sehwag|dravid|ganguly|gill|shubman|pant|hardik|pandya|siraj|shami|kuldeep|chahal|jaiswal|samson|iyer|suryakumar|gavaskar|kapil|babar|warner|maxwell|cummins|starc|stokes|buttler|root|williamson|gayle|malinga|rashid|lara|ponting)\b/i;
+const NOT_NAMES = new Set('the they them their his her its she this that these those any anyone anybody everyone everybody someone each both either neither all team teams side batting bowling who been fallen there far now one two three got had hit made scored taken bowled won lost needed happened changed gone done just already only most more been not our your innings over match game first second last wicket wickets runs sixes fours boundaries wides extras byes balls'.split(' '));
+
+/** Someone who is not in this match: a known cricketer, or "did/has/by <name>" with a word we do not know. */
+function asksAboutStranger(question: string, config: MatchConfig): boolean {
+  if (findPlayer(config, question)) return false;
+  if (REAL_PLAYERS.test(question)) return true;
+  const known = new Set(config.teams.flatMap((t) => `${t.name} ${t.short}`.toLowerCase().split(' ')));
+  return [...question.toLowerCase().matchAll(/\b(?:did|has|does|by)\s+(\p{L}{3,})/gu)].some(([, w]) => !known.has(w!) && !NOT_NAMES.has(w!));
+}
+
 /** The no-model path: used when there is no API key, or the model is slow or unsure. */
 export function parseQuestion(question: string, config: MatchConfig): Query | null {
   if (OUT_OF_SCOPE.test(question)) return null;
   const innings = /\b(1st|first|innings 1)\b/i.test(question) ? 1 : /\b(2nd|second|innings 2)\b/i.test(question) ? 2 : undefined;
   const player = findPlayer(config, question);
   if (player) return { intent: 'player', player, innings };
+  if (asksAboutStranger(question, config) || /\bstrike rate\b/i.test(question)) return null;
   // A capitalised name we do not know is someone who is not in this match.
   const known = new Set(config.teams.flatMap((t) => `${t.name} ${t.short}`.toLowerCase().split(' ')));
   const stranger = [...question.matchAll(/(?<=[\p{L},'’] ?\s)(\p{Lu}\p{Ll}{2,})/gu)].some(
@@ -239,6 +265,7 @@ function readPlan(reply: Record<string, unknown>): Query[] | null {
 }
 
 export async function askMatch(question: string, config: MatchConfig, state: GameState, llm: Llm): Promise<Answer> {
+  if (!findPlayer(config, question) && REAL_PLAYERS.test(question)) return { answer: REFUSAL, answered: false };
   const reply = llm.available ? await llm.json(SYSTEM(config), { question }, 8000) : null;
   let queries = reply && readPlan(reply);
   if (!queries) {
