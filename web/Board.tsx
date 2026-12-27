@@ -46,7 +46,10 @@ export function Board({ view }: { view: MatchView }) {
   if (!inn)
     return (
       <div className="board">
-        <p className="board-title">{match!.title}</p>
+        <div className="board-head">
+          <p className="board-title">{match!.title}</p>
+          <span className="board-sim">Simulated match</span>
+        </div>
         <p className="board-status">{match!.oversPerInnings} overs a side at {match!.venue}. The first ball has not been bowled yet.</p>
       </div>
     );
@@ -67,7 +70,10 @@ export function Board({ view }: { view: MatchView }) {
   return (
     <div className={`board ${last?.wicket ? 'board-wicket' : last && (last.batRuns === 4 || last.batRuns === 6) ? 'board-boundary' : ''}`}>
       <div className="board-main">
-        <h2 className="board-title">{inn.battingTeam}</h2>
+        <div className="board-head">
+          <h2 className="board-title">{inn.battingTeam}</h2>
+          <span className="board-sim">Simulated match</span>
+        </div>
         <p className="sr">{inn.runs} for {inn.wickets} after {oversText(inn.legalBalls)} overs</p>
         <div className="board-score">
           <Plates value={inn.runs} size="lg" pad={3} />

@@ -79,6 +79,8 @@ input::placeholder { color: #5e7066; }
 .board-wicket .board-side:nth-child(2) .plate { color: #fff; background: linear-gradient(#c12336 49%, #7d1220 49% 51%, var(--cherry) 51%); }
 .board-boundary .plates-lg .plate { background: linear-gradient(#ffc552 49%, #b87a0c 49% 51%, var(--marigold) 51%); }
 .board-loading { min-height: 330px; display: grid; place-content: center; }
+.board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.board-sim { padding: 0.1rem 0.5rem; border: 1px solid #8fb3a4; border-radius: 4px; font-size: 0.875rem; color: #d7e6de; }
 .board-title { font-size: 1.5rem; font-weight: 700; font-stretch: var(--narrow); line-height: 1.2; }
 .board-score { display: flex; align-items: end; gap: 1rem; margin: 0.75rem 0; }
 .board-side { display: grid; gap: 0.25rem; }
