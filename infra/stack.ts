@@ -15,9 +15,12 @@ import type { Construct } from 'constructs';
 export interface KrikbuzzStackProps extends StackProps {
   /** App instances. With more than one, Valkey carries events between them. */
   instances: number;
+  /** Extra free AI providers that deploy.sh found a key for. OpenRouter is always there. */
+  extraLlmKeys?: string[];
 }
 
-export const OPENROUTER_PARAMETER = '/krikbuzz/openrouter-api-key';
+/** GROQ_API_KEY is kept in /krikbuzz/groq-api-key, and so on. deploy.sh writes them. */
+const keyParameter = (name: string) => `/krikbuzz/${name.toLowerCase().replaceAll('_', '-')}`;
 /** The web app is on Vercel; anyone opening this backend in a browser is sent there. */
 const WEB_URL = 'https://krikbuzz-live-xi-azure.vercel.app';
 const ADMIN_EMAIL = 'admin@krikbuzz.example.com';
@@ -27,7 +30,7 @@ const PORT = 3000;
 export class KrikbuzzStack extends Stack {
   constructor(scope: Construct, id: string, props: KrikbuzzStackProps) {
     super(scope, id, props);
-    const { instances } = props;
+    const { instances, extraLlmKeys = [] } = props;
     if (!Number.isInteger(instances) || instances < 1) throw new Error('instances must be a whole number, 1 or more');
     Tags.of(this).add('project', 'krikbuzz-live');
 
@@ -79,8 +82,8 @@ export class KrikbuzzStack extends Stack {
       ADMIN_EMAIL,
       WEB_URL,
       // OpenRouter gives 50 free calls a day. Most are kept for Ask and chat moderation.
-      LLM_BACKGROUND_CALLS_PER_DAY: '15',
-      COMMENTARY_CALLS_PER_MIN: '2',
+      LLM_BACKGROUND_CALLS_PER_DAY: extraLlmKeys.length ? '80' : '15',
+      COMMENTARY_CALLS_PER_MIN: extraLlmKeys.length ? '4' : '2',
     };
     if (instances > 1) environment.REDIS_URL = this.valkey(vpc, appSg, group('CacheSg', 'Valkey: app tasks only'));
 
@@ -108,9 +111,8 @@ export class KrikbuzzStack extends Stack {
         JWT_SECRET: ecs.Secret.fromSecretsManager(password('JwtSecret', 64)),
         ADMIN_PASSWORD: ecs.Secret.fromSecretsManager(adminPassword),
         // Written by deploy.sh, so the key is never in the template or in git.
-        OPENROUTER_API_KEY: ecs.Secret.fromSsmParameter(
-          ssm.StringParameter.fromSecureStringParameterAttributes(this, 'OpenRouterKey', { parameterName: OPENROUTER_PARAMETER }),
-        ),
+        OPENROUTER_API_KEY: this.llmKey('OpenRouterKey', 'OPENROUTER_API_KEY'),
+        ...Object.fromEntries(extraLlmKeys.map((name) => [name, this.llmKey(name, name)])),
       },
       logging: ecs.LogDrivers.awsLogs({
         streamPrefix: 'app',
@@ -183,6 +185,10 @@ export class KrikbuzzStack extends Stack {
     server.role.addManagedPolicy(iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonSSMManagedInstanceCore'));
     new ec2.CfnEIPAssociation(this, 'EdgeIpAttachment', { allocationId: ip.attrAllocationId, instanceId: server.instanceId });
     return host;
+  }
+
+  private llmKey(id: string, name: string) {
+    return ecs.Secret.fromSsmParameter(ssm.StringParameter.fromSecureStringParameterAttributes(this, id, { parameterName: keyParameter(name) }));
   }
 
   private valkey(vpc: ec2.Vpc, appSg: ec2.SecurityGroup, cacheSg: ec2.SecurityGroup): string {

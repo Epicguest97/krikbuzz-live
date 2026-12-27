@@ -1,0 +1,20 @@
+name: Live load test
+# Started by hand: 50 clients against the deployed app, from outside our own network.
+on: workflow_dispatch
+
+permissions: { contents: read }
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        url: ['https://krikbuzz-live-xi-azure.vercel.app', 'https://13-204-226-12.sslip.io']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run load-test -- ${{ matrix.url }} --clients 50 --seconds 45

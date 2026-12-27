@@ -5,7 +5,7 @@ A live cricket match centre. Every ball reaches every fan in well under a second
 The `demo` match is always live: a simulator bowls a ball every 2.5 seconds, forever. It is a simulated match with invented teams and players, not real cricket data.
 
 - **App:** https://krikbuzz-live-xi-azure.vercel.app
-- **API and WebSocket, for tests:** https://13-204-226-12.sslip.io (`/api/...` and `/ws`)
+- **API and WebSocket:** the same address, under `/api/...` and `/ws`. They run on AWS and can also be reached directly at https://13-204-226-12.sslip.io, which is the faster path.
 - **Docs:** [ARCHITECTURE.md](ARCHITECTURE.md) (diagram, data model, trade-offs) and [docs/API.md](docs/API.md)
 
 ## Run it
@@ -43,6 +43,8 @@ npm test                                       # unit, contract, realtime and AI
 npm run load-test -- http://localhost:3000     # 50 clients, delay, gaps, reconnect replay
 ```
 
+The **Live load test** workflow in GitHub Actions runs the same check against the live site.
+
 The two-instance test needs `TEST_DATABASE_URL` (an empty database) and `TEST_REDIS_URL`, and is skipped without them. CI runs everything, including the load test on the production build.
 
 ## Feature status
@@ -59,7 +61,8 @@ The two-instance test needs `TEST_DATABASE_URL` (an empty database) and `TEST_RE
 | G1 | Two instances with Redis pub/sub | Done, and running on AWS |
 | G2 | Innings summary with 3 highlights | Done. Uses a template when the AI quota is spent. |
 | Bonus | Offline scorecard (PWA) | Done |
-| Bonus | Wicket push alerts, voice questions | Built, but not covered by the automated tests |
+| Bonus | Wicket push alerts | Done. Checked by hand in Chrome, with a real alert from Google's push service. |
+| Bonus | Voice questions and spoken answers | Built, but not covered by the automated tests |
 
 ## How it works
 
@@ -97,7 +100,7 @@ The admin password is generated in Secrets Manager; the `AdminPasswordSecret` ou
 
 Import the repository in Vercel and set one environment variable, `VITE_API_URL`, to the AWS URL. `vercel.json` does the rest. The browser then talks to AWS directly for the API and WebSockets.
 
-Pushing to `main` publishes the web app. AWS only needs `./deploy.sh` when the server changes. Opening the AWS URL in a browser redirects to the web app (`WEB_URL` in `infra/stack.ts`), but `/api` and `/ws` live there, so it is the address to give to API and WebSocket tests.
+Pushing to `main` publishes the web app. AWS only needs `./deploy.sh` when the server changes. Opening the AWS URL in a browser redirects to the web app (`WEB_URL` in `infra/stack.ts`), but `/api` and `/ws` live there. The Vercel address passes both on to AWS: `/api` with a rewrite in `vercel.json`, and `/ws` through a small function (`api/ws.ts`), because rewrites do not carry WebSockets. Vercel closes a WebSocket after 5 minutes, and a client that reconnects with `since` misses nothing. The web app itself connects straight to AWS.
 
 ### Render
 
@@ -105,7 +108,7 @@ Pushing to `main` publishes the web app. AWS only needs `./deploy.sh` when the s
 
 ## Known limits
 
-- OpenRouter allows 50 free model calls a day without credits. On AWS, commentary and summaries stop after 15 calls per instance a day so Ask and chat moderation keep the rest. After that, commentary uses templates. A `GROQ_API_KEY` or OpenRouter credits raise the limit; then raise `LLM_BACKGROUND_CALLS_PER_DAY`.
+- OpenRouter allows 50 free model calls a day without credits. On AWS, commentary and summaries stop after 15 calls per instance a day so Ask and chat moderation keep the rest. After that, commentary uses templates. A free `GROQ_API_KEY` or `GEMINI_API_KEY` in `.env` adds its own quota: `./deploy.sh` picks it up and raises the budget.
 - On AWS, the link is an `sslip.io` name for the server's fixed IP, so HTTPS works without a domain. All traffic passes through that one small Caddy server. CloudFront or an internet-facing load balancer with a certificate would replace it in a real launch.
 - Without an AI key, commentary and summaries use templates, Ask uses keyword matching, and chat uses the word filter alone.
 - The demo keeps its last 12 games (about an hour). `since` older than that returns what is left with `truncated: true`, and the client reloads.

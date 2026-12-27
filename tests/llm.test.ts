@@ -3,7 +3,7 @@ import { loadConfig } from '../server/config.ts';
 import { LlmClient } from '../server/ai/llm.ts';
 
 const reply = (content: string) => Response.json({ choices: [{ message: { content } }] });
-const client = () => new LlmClient(loadConfig({ GROQ_API_KEY: 'g', GEMINI_API_KEY: 'm' }));
+const client = () => new LlmClient(loadConfig({ GROQ_API_KEY: 'g', GROQ_MODEL: 'one-model', GEMINI_API_KEY: 'm' }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('LlmClient', () => {

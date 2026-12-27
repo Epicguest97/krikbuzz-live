@@ -28,6 +28,13 @@ test('secrets reach the container by reference only', () => {
   assert.ok(!JSON.stringify(two.toJSON()).includes('sk-or-'));
 });
 
+test('extra AI keys are added only when there is one', () => {
+  const secrets = (t: Template) => Object.values(t.findResources('AWS::ECS::TaskDefinition'))[0]!.Properties.ContainerDefinitions[0].Secrets.map((s: { Name: string }) => s.Name);
+  assert.ok(!secrets(two).includes('GROQ_API_KEY'));
+  const env = { account: '111111111111', region: 'ap-south-1' };
+  assert.ok(secrets(Template.fromStack(new KrikbuzzStack(new App(), 'Test', { env, instances: 2, extraLlmKeys: ['GROQ_API_KEY'] }))).includes('GROQ_API_KEY'));
+});
+
 test('two instances share Valkey over TLS, one instance does without', () => {
   two.hasResourceProperties('AWS::ElastiCache::ReplicationGroup', { TransitEncryptionEnabled: true });
   two.hasResourceProperties('AWS::ECS::Service', { DesiredCount: 2 });
