@@ -67,7 +67,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 }
 
 export async function createApp(config: Config, overrides: { llm?: Llm } = {}): Promise<App> {
-  const db = await openDb({ url: config.DATABASE_URL, dir: config.PGLITE_DIR });
+  const db = await openDb({ url: config.DATABASE_URL, host: config.PGHOST, dir: config.PGLITE_DIR });
   const redis = config.REDIS_URL ? new Redis(config.REDIS_URL, { maxRetriesPerRequest: 1 }) : null;
   redis?.on('error', (err) => console.error('redis:', err.message));
 
@@ -100,7 +100,7 @@ export async function createApp(config: Config, overrides: { llm?: Llm } = {}): 
 
   const app = express();
   app.disable('x-powered-by');
-  if (config.TRUST_PROXY) app.set('trust proxy', 1);
+  if (config.TRUST_PROXY) app.set('trust proxy', config.TRUST_PROXY);
   app.use((_req, res, next) => {
     res.set({
       'Content-Security-Policy':
@@ -113,6 +113,14 @@ export async function createApp(config: Config, overrides: { llm?: Llm } = {}): 
   app.use(compression());
 
   const api = express.Router();
+  // The web app may be hosted elsewhere. Any origin is safe here: requests are
+  // authorised by a bearer token the page must hold, never by a cookie.
+  api.use((req, res, next) => {
+    res.set('Access-Control-Allow-Origin', '*');
+    if (req.method !== 'OPTIONS') return next();
+    res.set({ 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '7200' });
+    res.status(204).end();
+  });
   api.use(express.json({ limit: '20kb' }));
   api.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');

@@ -11,6 +11,9 @@ export interface Session {
   user: User;
 }
 
+/** Where the backend is. Empty when it also serves this page; set at build time when it does not (Vercel). */
+export const API_URL: string = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+
 const SESSION_KEY = 'krikbuzz.session';
 let session: Session | null = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null');
 const listeners = new Set<() => void>();
@@ -41,7 +44,7 @@ export class ApiError extends Error {
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${API_URL}/api${path}`, {
       method,
       headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(session ? { Authorization: `Bearer ${session.token}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,

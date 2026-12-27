@@ -12,14 +12,14 @@ export interface Db extends Queryable {
   close(): Promise<void>;
 }
 
-/** Real Postgres when a URL is given, otherwise embedded Postgres. The SQL is the same. */
-export async function openDb(opts: { url?: string; dir: string }): Promise<Db> {
-  const db = opts.url ? openPostgres(opts.url) : await openEmbedded(opts.dir);
+/** Real Postgres when a URL or PGHOST is given, otherwise embedded Postgres. The SQL is the same. */
+export async function openDb(opts: { url?: string; host?: string; dir: string }): Promise<Db> {
+  const db = opts.url || opts.host ? openPostgres(opts.url) : await openEmbedded(opts.dir);
   await migrate(db);
   return db;
 }
 
-function openPostgres(url: string): Db {
+function openPostgres(url?: string): Db {
   const pool = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000 });
   pool.on('error', (err) => console.error('postgres: idle connection failed:', err.message));
   const wrap = (c: pg.Pool | pg.PoolClient): Queryable => ({

@@ -1,6 +1,6 @@
 import type { Ball, ChatMessage, GameState, InningsSummary, LeaderboardRow, MatchSummary, ServerMessage } from '../shared/types.ts';
 import { applyBall, newGame, replay } from '../shared/engine.ts';
-import { api, ApiError } from './api.ts';
+import { api, API_URL, ApiError } from './api.ts';
 
 export interface MatchView {
   status: 'loading' | 'live' | 'reconnecting' | 'error';
@@ -105,8 +105,8 @@ export class MatchStore {
     const old = this.ws;
     this.ws = null;
     old?.close();
-    const url = new URL('/ws', location.href);
-    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = new URL('/ws', API_URL || location.href);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     url.search = new URLSearchParams({ matchId: this.id, since: String(this.view.game!.seq) }).toString();
     const ws = (this.ws = new WebSocket(url));
     const heard = () => {
