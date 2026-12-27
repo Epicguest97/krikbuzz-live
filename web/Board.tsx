@@ -65,7 +65,7 @@ export function Board({ view }: { view: MatchView }) {
   const crease = inn.complete ? [] : [inn.striker, inn.nonStriker].map((n) => inn.batters.find((b) => b.name === n)!).sort((a, b) => inn.batters.indexOf(a) - inn.batters.indexOf(b));
 
   return (
-    <div className={`board ${last?.wicket ? 'board-wicket' : ''}`}>
+    <div className={`board ${last?.wicket ? 'board-wicket' : last && (last.batRuns === 4 || last.batRuns === 6) ? 'board-boundary' : ''}`}>
       <h2 className="board-title">{inn.battingTeam}</h2>
       <p className="sr">{inn.runs} for {inn.wickets} after {oversText(inn.legalBalls)} overs</p>
       <div className="board-score">

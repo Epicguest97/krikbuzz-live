@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, sessionStore } from './api.ts';
 
-export function AuthDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export type AuthMode = 'login' | 'signup';
+
+/** Open whenever `asked` is set; the fan can still switch between the two forms. */
+export function AuthDialog({ mode: asked, onClose }: { mode: AuthMode | null; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [mode, setMode] = useState<'login' | 'signup'>('signup');
+  const [mode, setMode] = useState<AuthMode>(asked ?? 'signup');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (open) ref.current?.showModal();
-    else ref.current?.close();
+    if (asked) {
+      setMode(asked);
+      if (!ref.current?.open) ref.current?.showModal();
+    } else ref.current?.close();
     setError('');
-  }, [open]);
+  }, [asked]);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -32,7 +37,7 @@ export function AuthDialog({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="auth-title">
       <h2 id="auth-title">{label}</h2>
-      <p className="hint">Predict overs, chat and ask questions about the match.</p>
+      <p className="hint">{mode === 'signup' ? 'Predict overs, chat with other fans and ask about the match.' : 'Your predictions and points are waiting.'}</p>
       <form onSubmit={submit}>
         {mode === 'signup' && <label>Name<input name="name" autoComplete="nickname" maxLength={40} required /></label>}
         <label>Email<input name="email" type="email" autoComplete="email" required /></label>

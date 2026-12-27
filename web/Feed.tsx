@@ -43,12 +43,13 @@ function FeedBall({ ball: b, view }: { ball: Ball; view: MatchView }) {
           <span>{b.battingTeam} {b.score.runs}/{b.score.wickets}</span>
         </p>
       )}
-      <div className="feed-ball">
+      <div className={`feed-ball ${b.wicket ? 'feed-wicket' : b.batRuns === 4 || b.batRuns === 6 ? 'feed-boundary' : ''}`}>
         <span className="feed-no">{b.over - 1}.{b.legal ? b.ballInOver : b.ballInOver + 1}</span>
         <BallChip label={ballLabel(b)} />
         <div>
           <p className="feed-who">{b.bowler} to {b.striker}</p>
-          <p>{b.commentary}</p>
+          <p className="feed-line">{b.commentary}</p>
+          {b.wicket && <p className="feed-score">{b.battingTeam} {b.score.runs}/{b.score.wickets}</p>}
         </div>
       </div>
     </li>

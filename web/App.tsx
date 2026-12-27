@@ -8,7 +8,8 @@ import { Scorecard } from './Scorecard.tsx';
 import { Predict } from './Predict.tsx';
 import { Chat } from './Chat.tsx';
 import { Ask } from './Ask.tsx';
-import { AuthDialog } from './AuthDialog.tsx';
+import { AuthDialog, type AuthMode } from './AuthDialog.tsx';
+import { RunsPerOver } from './RunsPerOver.tsx';
 import { AlertsButton } from './AlertsButton.tsx';
 
 const TABS = [
@@ -20,14 +21,21 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
+/** `/login` and `/signup` are links people can share; both open over the live match. */
+const linkedMode = (): AuthMode | null => (location.pathname === '/login' ? 'login' : location.pathname === '/signup' ? 'signup' : null);
+
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
 export function App() {
   const [matchId, setMatchId] = useState(() => new URLSearchParams(location.search).get('match') ?? 'demo');
   const [matches, setMatches] = useState<MatchSummary[]>([]);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [auth, setAuth] = useState<AuthMode | null>(() => (sessionStore.get() ? null : linkedMode()));
   const session = useSyncExternalStore(sessionStore.subscribe, sessionStore.get);
-  const needLogin = useCallback(() => setAuthOpen(true), []);
+  const needLogin = useCallback(() => setAuth('signup'), []);
+  const closeAuth = useCallback(() => {
+    setAuth(null);
+    if (linkedMode()) history.replaceState(null, '', `/${location.search}`);
+  }, []);
 
   useEffect(() => {
     // Also refreshed on return from offline and as matches start and finish.
@@ -49,6 +57,7 @@ export function App() {
   return (
     <>
       <a className="skip" href="#panel">Skip to match updates</a>
+      <div className="ground" aria-hidden="true" />
       <header className="top">
         <h1 className="brand">Krikbuzz Live</h1>
         <div className="top-actions">
@@ -58,7 +67,10 @@ export function App() {
               <button className="quiet" onClick={() => sessionStore.set(null)}>Log out</button>
             </>
           ) : (
-            <button className="quiet" onClick={needLogin}>Log in</button>
+            <>
+              <button className="quiet" onClick={() => setAuth('login')}>Log in</button>
+              <button className="join" onClick={needLogin}>Sign up</button>
+            </>
           )}
         </div>
       </header>
@@ -73,7 +85,7 @@ export function App() {
         </nav>
       )}
       <MatchPage key={matchId} id={matchId} needLogin={needLogin} />
-      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
+      <AuthDialog mode={auth} onClose={closeAuth} />
     </>
   );
 }
@@ -126,6 +138,7 @@ function MatchPage({ id, needLogin }: { id: string; needLogin: () => void }) {
           <span>{view.viewers > 0 && `${view.viewers.toLocaleString('en-IN')} watching`}</span>
           <AlertsButton matchId={id} needLogin={needLogin} />
         </div>
+        <RunsPerOver game={view.game} overs={view.match.oversPerInnings} />
         {session?.user.role === 'admin' && view.match.status === 'upcoming' && (
           <button className="primary" onClick={startMatch}>Start this match</button>
         )}
