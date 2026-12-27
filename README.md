@@ -48,12 +48,31 @@ Design decisions and the walkthrough questions are in [docs/ARCHITECTURE.md](doc
 
 ## Deploy
 
-`render.yaml` is a [Render Blueprint](https://dashboard.render.com/blueprints) that creates the web service and Postgres. It asks for `ADMIN_EMAIL`, `ADMIN_PASSWORD` and an AI key. Any host that runs a Docker container with WebSockets works too. It needs a process that stays up, so serverless functions will not do.
+### AWS
 
-On Render's free plan the service sleeps when nobody visits, which also pauses the demo match, and the free database expires. Use a paid instance or an uptime pinger while the app is being reviewed.
+`infra/` is a CDK stack: a small Caddy server for HTTPS and WebSockets, a private load balancer, two Fargate tasks, and private RDS Postgres and Valkey. The region is Mumbai (`ap-south-1`).
+
+```sh
+aws login                     # Docker must be running, and OPENROUTER_API_KEY set in .env
+cd infra && npm install
+./deploy.sh                   # prints the live URL
+./deploy.sh -c instances=1    # cheaper: one instance, no Valkey
+```
+
+The admin password is generated in Secrets Manager; the `AdminPasswordSecret` output names the secret. The stack costs money for as long as it is up. `npx cdk destroy KrikbuzzLive` in `infra/` removes it and keeps a final database snapshot, which you can delete by hand.
+
+### Web app on Vercel, backend on AWS
+
+Import the repository in Vercel and set one environment variable, `VITE_API_URL`, to the AWS URL. `vercel.json` does the rest. The browser then talks to AWS directly for the API and WebSockets. The AWS URL also serves the whole app, and it is the one to give to API and WebSocket tests.
+
+### Render
+
+`render.yaml` creates the web service and Postgres. On the free plan the service sleeps when nobody visits, which pauses the demo match.
 
 ## Known limits
 
+- OpenRouter allows 50 free model calls a day without credits. On AWS, commentary and summaries stop after 15 calls per instance a day so Ask and chat moderation keep the rest. After that, commentary uses templates. A `GROQ_API_KEY` or OpenRouter credits raise the limit; then raise `LLM_BACKGROUND_CALLS_PER_DAY`.
+- On AWS, the link is an `sslip.io` name for the server's fixed IP, so HTTPS works without a domain. All traffic passes through that one small Caddy server. CloudFront or an internet-facing load balancer with a certificate would replace it in a real launch.
 - Without an AI key, commentary and summaries use templates, Ask uses keyword matching, and chat uses the word filter alone.
 - The demo keeps its last 12 games (about an hour). `since` older than that returns what is left with `truncated: true`, and the client reloads.
 - Each innings in the demo is 10 overs, so an innings summary comes round every few minutes. Set `DEMO_OVERS=20` for full T20s.
