@@ -12,16 +12,16 @@ flowchart LR
     Sim[Simulator with lease] --- Engine2[Same scoring engine]
     AI[Commentary, Ask, moderation, summaries]
   end
-  UI -- HTTP --> API
-  Hub -- balls --> UI
-  Sim -- 1. store ball --> DB[(Postgres)]
-  Sim -- 2. publish --> Hub
-  Hub <-- pub/sub --> Redis[(Redis)]
+  UI -->|"HTTP"| API
+  Hub -->|"balls"| UI
+  Sim -->|"1: store ball"| DB[(Postgres)]
+  Sim -->|"2: publish"| Hub
+  Hub <-->|"pub/sub"| Redis[(Redis)]
   API --> DB
-  Hub -- replay --> DB
-  Sim -. 3. after sending .-> AI
+  Hub -->|"replay"| DB
+  Sim -.->|"3: after sending"| AI
   AI --> LLM[Groq, Gemini or OpenRouter]
-  AI -. wicket alerts .-> SW
+  AI -.->|"wicket alerts"| SW
 ```
 
 ## One ball
