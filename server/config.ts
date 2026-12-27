@@ -15,6 +15,8 @@ const schema = z.object({
   PGLITE_DIR: z.string().default('.data/pg'),
   /** Set to run more than one instance. */
   REDIS_URL: optional,
+  /** Where the web app is hosted, if not here. Pages are then redirected to it. */
+  WEB_URL: z.url({ protocol: /^https?$/ }).transform((u) => new URL(u).origin).optional().or(z.literal('').transform(() => undefined)),
   JWT_SECRET: optional,
   ADMIN_EMAIL: optional,
   ADMIN_PASSWORD: optional,

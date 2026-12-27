@@ -227,7 +227,10 @@ export async function createApp(config: Config, overrides: { llm?: Llm } = {}): 
   app.use('/api', api);
 
   const web = path.resolve('dist/web');
-  if (existsSync(web)) {
+  if (config.WEB_URL) {
+    // Temporary, so browsers do not remember it if the web app moves. The path always follows our own origin.
+    app.get('/{*path}', (req, res) => res.redirect(302, config.WEB_URL + (req.originalUrl.startsWith('/') ? req.originalUrl : '/')));
+  } else if (existsSync(web)) {
     app.use('/assets', express.static(path.join(web, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
     app.use(express.static(web, { setHeaders: (res) => void res.setHeader('Cache-Control', 'no-cache') }));
     app.get('/{*path}', (_req, res) => void res.set('Cache-Control', 'no-cache').sendFile(path.join(web, 'index.html')));

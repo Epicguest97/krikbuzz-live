@@ -18,6 +18,8 @@ export interface KrikbuzzStackProps extends StackProps {
 }
 
 export const OPENROUTER_PARAMETER = '/krikbuzz/openrouter-api-key';
+/** The web app is on Vercel; anyone opening this backend in a browser is sent there. */
+const WEB_URL = 'https://krikbuzz-live-xi-azure.vercel.app';
 const ADMIN_EMAIL = 'admin@krikbuzz.example.com';
 const PORT = 3000;
 
@@ -75,6 +77,7 @@ export class KrikbuzzStack extends Stack {
       NODE_EXTRA_CA_CERTS: '/app/rds.pem',
       TRUST_PROXY: '2', // Caddy, then the load balancer
       ADMIN_EMAIL,
+      WEB_URL,
       // OpenRouter gives 50 free calls a day. Most are kept for Ask and chat moderation.
       LLM_BACKGROUND_CALLS_PER_DAY: '15',
       COMMENTARY_CALLS_PER_MIN: '2',

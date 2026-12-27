@@ -63,7 +63,9 @@ The admin password is generated in Secrets Manager; the `AdminPasswordSecret` ou
 
 ### Web app on Vercel, backend on AWS
 
-Import the repository in Vercel and set one environment variable, `VITE_API_URL`, to the AWS URL. `vercel.json` does the rest. The browser then talks to AWS directly for the API and WebSockets. The AWS URL also serves the whole app, and it is the one to give to API and WebSocket tests.
+Import the repository in Vercel and set one environment variable, `VITE_API_URL`, to the AWS URL. `vercel.json` does the rest. The browser then talks to AWS directly for the API and WebSockets.
+
+Pushing to `main` publishes the web app. AWS only needs `./deploy.sh` when the server changes. Opening the AWS URL in a browser redirects to the web app (`WEB_URL` in `infra/stack.ts`), but `/api` and `/ws` live there, so it is the address to give to API and WebSocket tests.
 
 ### Render
 

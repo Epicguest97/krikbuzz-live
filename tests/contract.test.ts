@@ -92,6 +92,25 @@ describe('a web app on another origin', () => {
   });
 });
 
+describe('a backend whose web app is hosted elsewhere', () => {
+  it('redirects pages there and keeps serving the API and WebSocket', async () => {
+    const b = await startServer({ WEB_URL: 'https://web.example.com/' });
+    const visit = async (path: string) => {
+      const res = await fetch(`http://${b.host}${path}`, { redirect: 'manual' });
+      return [res.status, res.headers.get('location')];
+    };
+    expect(await visit('/')).toEqual([302, 'https://web.example.com/']);
+    expect(await visit('/login?match=demo')).toEqual([302, 'https://web.example.com/login?match=demo']);
+    expect(new URL((await visit('//evil.example'))[1] as string).host).toBe('web.example.com');
+    expect((await visit('/api/health'))[0]).toBe(200);
+    expect((await visit('/api/nothing'))[0]).toBe(404);
+    const socket = b.connect('matchId=demo');
+    await socket.live();
+    await socket.close();
+    await b.app.close();
+  });
+});
+
 describe('predictions', () => {
   it('locks started overs, blocks doubles, scores and ranks', async () => {
     // Stand at the end of over 1 of an innings that is still going, so over 2 is next.
